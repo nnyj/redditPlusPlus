@@ -29,19 +29,13 @@ class CommentSort {
 class CommentSortConfig {
     icon!: string;
     href!: string;
-    isCurrent!: (href: string) => boolean;
     isHidden?: boolean;
     overrideName?: string;
 }
 
-const SORT_SEPARATOR: string = `sort=`;
-
-function isCurrentSort(href: string, sort: string): boolean {
+function isCurrentSort(config: CommentSortConfig): boolean {
     // if there is no sort query param, then it is the default sort (confidence)
-    if (sort === 'confidence' && !href.includes('?')) {
-        return true;
-    }
-    return href.includes(`${SORT_SEPARATOR}${sort}`);
+    return (new URLSearchParams(window.location.search).get(`sort`) ?? `confidence`) == config.href;
 }
 
 const COMMENTS_SORT_CONFIGS = new Map<string, CommentSortConfig>([
@@ -49,40 +43,35 @@ const COMMENTS_SORT_CONFIGS = new Map<string, CommentSortConfig>([
         CommentSort.BEST,
         {
             icon: bestSvg,
-            href: `confidence`,
-            isCurrent: href => isCurrentSort(href, 'confidence')
+            href: `confidence`
         }
     ],
     [
         CommentSort.TOP,
         {
             icon: topSvg,
-            href: `top`,
-            isCurrent: href => isCurrentSort(href, 'top')
+            href: `top`
         }
     ],
     [
         CommentSort.NEW,
         {
             icon: newSvg,
-            href: `new`,
-            isCurrent: href => isCurrentSort(href, 'new')
+            href: `new`
         }
     ],
     [
         CommentSort.CONTROVERSIAL,
         {
             icon: controversialSvg,
-            href: `controversial`,
-            isCurrent: href => isCurrentSort(href, 'controversial')
+            href: `controversial`
         }
     ],
     [
         CommentSort.OLD,
         {
             icon: oldSvg,
-            href: `old`,
-            isCurrent: href => isCurrentSort(href, 'old')
+            href: `old`
         }
     ],
     [
@@ -90,7 +79,6 @@ const COMMENTS_SORT_CONFIGS = new Map<string, CommentSortConfig>([
         {
             icon: qaSvg,
             href: `qa`,
-            isCurrent: href => isCurrentSort(href, 'qa'),
             overrideName: `Q&A`
         }
     ]
@@ -109,21 +97,22 @@ function getCurrentSort(): string {
 }
 
 export function checkSortCommentsRedirect(): boolean {
-    if (settings.COMMENTS_REMEMBER_SORT.isEnabled() && window.location.href.includes(`/comments/`) && !window.location.href.includes(`/user/`)) {
-        const config = COMMENTS_SORT_CONFIGS.get(getCurrentSort())!;
+    if (settings.COMMENTS_REMEMBER_SORT.isDisabled()) return false;
 
-        if (config.isCurrent(window.location.href)) {
-            return false;
-        }
+    // whitelist: only a post page `/r/<sub>/comments/<id>/...` redirects, any other page shape keeps its URL
+    const parts = window.location.pathname.split(`/`).filter(Boolean);
+    if (parts[0] != `r` || parts[2] != `comments` || !parts[3]) return false;
 
-        const postUrl = new URL(window.location.href);
-        postUrl.searchParams.set(`sort`, config.href);
+    const postUrl = new URL(window.location.href);
+    const sort = COMMENTS_SORT_CONFIGS.get(getCurrentSort())!.href;
 
-        window.location.replace(postUrl.toString());
-        return true;
-    }
+    // a sort in the URL was picked by the user or the link, and the default sort needs no redirect
+    if (postUrl.searchParams.has(`sort`) || sort == `confidence`) return false;
 
-    return false;
+    postUrl.searchParams.set(`sort`, sort);
+
+    window.location.replace(postUrl.toString());
+    return true;
 }
 
 export async function renderCommentsSortButtons(container: Element) {
@@ -145,15 +134,11 @@ export async function renderCommentsSortButtons(container: Element) {
 
     let currentSort: string = CommentSort.BEST;
 
-    if (settings.COMMENTS_REMEMBER_SORT.isEnabled()) {
-        currentSort = getCurrentSort();
-    } else {
-        COMMENTS_SORT_CONFIGS.forEach((config, sort) => {
-            if (config.isCurrent(window.location.href)) {
-                currentSort = sort;
-            }
-        });
-    }
+    COMMENTS_SORT_CONFIGS.forEach((config, sort) => {
+        if (isCurrentSort(config)) {
+            currentSort = sort;
+        }
+    });
 
     COMMENTS_SORT_CONFIGS.forEach((config, sort) => {
         renderButton(sort, config);
@@ -219,7 +204,7 @@ export async function switchSort(sort: string) {
     isCommentsSortLocked = true;
 
     const awaitRefreshId = setInterval(() => {
-        if (config.isCurrent(window.location.href)) {
+        if (isCurrentSort(config)) {
             clearInterval(awaitRefreshId);
 
             // refresh buttons

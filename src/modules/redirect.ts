@@ -1,5 +1,4 @@
 import { appendElement } from '../utils/element';
-import { checkSortCommentsRedirect } from './comments/sortButtons';
 import { css } from './customCSS';
 import { RedirectMode } from './redirectMode';
 import { settings } from './settings/settings';
@@ -24,9 +23,7 @@ export function checkRedirect(): boolean {
         renderSuggestion(redirect);
     }
 
-    const commentsSortRedirect = checkSortCommentsRedirect();
-
-    return redirect != null || commentsSortRedirect;
+    return redirect != null;
 }
 
 function renderSuggestion(redirect: string) {

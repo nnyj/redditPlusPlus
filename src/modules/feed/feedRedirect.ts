@@ -20,17 +20,20 @@ export const redirectConfigs = new Map<FeedLocation, RedirectConfig>([
 ]);
 
 function isRedirectable() {
-    if (window.location.href == `https://www.reddit.com/`) return true;
+    // whitelist: only bare feed front pages redirect, any other page shape keeps its URL
+    const { pathname, search, hash } = window.location;
 
-    if (window.location.href.includes(`/?f=flair_name`)) return false;
+    // a hash is page state the redirect drops, e.g. the RES tab in `/r/Dashboard/#savedComments`
+    if (hash) return false;
 
-    if (window.location.href.includes(`?feed=home`)) {
-        return window.location.href.includes(`reddit.com/?feed=home`);
-    }
+    const parts = pathname.split(`/`).filter(Boolean);
 
-    // only feed front pages, pathname excludes query so `/r/sub/search?q=` is not a front page
-    const parts = window.location.pathname.split(`/`).filter(Boolean);
-    // r/Dashboard is the RES dashboard page, a sort redirect drops its tab hash
+    if (parts.length == 0) return search == `` || search == `?feed=home`;
+
+    // a query is a flair filter, a search or unknown state
+    if (search) return false;
+
+    // r/Dashboard is the RES dashboard page
     const isSubFront = parts.length == 2 && parts[0] == `r` && parts[1].toLowerCase() != `dashboard`;
     const isCustomFront = parts.length == 4 && parts[0] == `user` && parts[2] == `m`;
 
@@ -49,14 +52,14 @@ export function initializeFeedRedirect() {
         }
     });
 
-    window.addEventListener('load', () => {
-        const body = document.querySelector('body');
+    const observe = () => observer.observe(document.body, { childList: true, subtree: true });
 
-        if (!body) return;
-
-        observer.disconnect();
-        observer.observe(body, { childList: true, subtree: true });
-    });
+    // `load` may have fired while waiting for the page check
+    if (document.readyState == `complete`) {
+        observe();
+    } else {
+        window.addEventListener(`load`, observe);
+    }
 }
 
 function checkFeedRedirect() {
@@ -103,11 +106,11 @@ function checkFeedRedirect() {
 
     if (data.defaultSort == defaultSort) return;
 
-    document.location.replace(`https://www.reddit.com${generateFeedHref(location, data.defaultSort)}`);
+    document.location.replace(location == FeedLocation.Home ? generateFeedHref(location, data.defaultSort) : sortedHref(data.defaultSort));
 }
 
-// sort goes into the path, before the query, and the path may lack its trailing slash
+// the path may lack its trailing slash
 function sortedHref(sort: FeedSort): string {
     const path = document.location.pathname.endsWith(`/`) ? document.location.pathname : `${document.location.pathname}/`;
-    return `${path}${sort.toString().toLowerCase()}/${document.location.search}`;
+    return `${path}${sort.toString().toLowerCase()}/`;
 }

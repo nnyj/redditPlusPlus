@@ -6,16 +6,16 @@ export enum FeedLocation {
     Custom
 }
 
-const customRegex = new RegExp(`www.reddit.com/user/.*/m/`);
-
 export function getFeedLocation(): FeedLocation {
-    if (window.location.href.includes(`?feed=home`) || window.location.href == `https://www.reddit.com/`) return FeedLocation.Home;
+    const parts = window.location.pathname.toLowerCase().split(`/`).filter(Boolean);
 
-    if (window.location.href.includes(`reddit.com/r/popular/`)) return FeedLocation.Popular;
+    if (window.location.search.includes(`feed=home`) || parts.length == 0) return FeedLocation.Home;
 
-    if (window.location.href.includes(`reddit.com/r/all/`)) return FeedLocation.All;
+    if (parts[0] == `r` && parts[1] == `popular`) return FeedLocation.Popular;
 
-    if (customRegex.test(window.location.href)) return FeedLocation.Custom;
+    if (parts[0] == `r` && parts[1] == `all`) return FeedLocation.All;
+
+    if (parts[0] == `user` && parts[2] == `m`) return FeedLocation.Custom;
 
     return FeedLocation.Sub;
 }

@@ -42,13 +42,18 @@ async function startRedditPlusPlus() {
         return;
     }
 
-    initializeFeedRedirect();
-
     const pp_app = await dynamic(() => documentBody.querySelector(`shreddit-app`), MAX_LOAD_LAG);
     if (pp_app == null || pp_app.getAttribute(`devicetype`) != `desktop`) {
         pp_log(`Reddit++ was stopped for a non compatible page`);
         return;
     }
+
+    // sort redirects run only on a confirmed new Reddit desktop page, old Reddit and RES pages keep their URL
+    if (checkSortCommentsRedirect()) {
+        return;
+    }
+
+    initializeFeedRedirect();
 
     renderHeader(documentBody);
 
